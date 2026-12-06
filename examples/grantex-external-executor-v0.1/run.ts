@@ -379,11 +379,18 @@ export function validateExecutorAcknowledgmentReceipt(
   if (executionError) return { ok: false, reason: executionError };
 
   const priorClaim = expected.priorReceipt.claim;
-  if (!isRecord(priorClaim) || !isRecord(priorClaim.executor_assertion)) {
+  if (!isRecord(priorClaim) || !isRecord(priorClaim.executor_assertion)
+    || priorClaim.receipt_role !== "server_attested"
+    || priorClaim.action_type !== ACTION_TYPE
+    || priorClaim.status !== "recorded"
+    || priorClaim.executor_assertion.profile !== PROFILE_ID) {
     return { ok: false, reason: "invalid_prior_receipt" };
   }
   if (priorClaim.executor_assertion.outcome !== "unknown") {
     return { ok: false, reason: "prior_receipt_must_be_unknown" };
+  }
+  if (hasOwn(priorClaim.executor_assertion, "output")) {
+    return { ok: false, reason: "unknown_outcome_must_not_claim_output" };
   }
 
   const priorExecutionError = validateExecutionBinding(priorClaim.executor_assertion.execution, expected.execution);
