@@ -156,8 +156,8 @@ export function createExecutorClaim(options: {
     };
   }
 
-  const attempt = String(execution.attempt_id);
-  const generation = String(execution.generation);
+  const attempt = encodeURIComponent(String(execution.attempt_id));
+  const generation = encodeURIComponent(String(execution.generation));
 
   return {
     receipt_version: "0.2",
@@ -196,7 +196,7 @@ export function createAcknowledgmentClaim(options: {
   return {
     receipt_version: "0.2",
     receipt_role: "server_attested",
-    event_id: `grantex-executor-ack:${String(execution.generation)}:${String(execution.attempt_id)}`,
+    event_id: `grantex-executor-ack:${encodeURIComponent(String(execution.generation))}:${encodeURIComponent(String(execution.attempt_id))}`,
     timestamp: options.observedAt ?? "2026-11-27T20:17:00.000Z",
     action_type: ACK_ACTION_TYPE,
     status: "recorded",
@@ -319,7 +319,7 @@ export function validateGrantexExecutorReceipt(
     return { ok: false, reason: "invalid_outcome" };
   }
 
-  if (assertion.outcome === "succeeded") {
+  if (assertion.outcome === "succeeded" || (assertion.outcome === "failed" && hasOwn(assertion, "output"))) {
     if (!isRecord(assertion.output) || assertion.output.representation !== "rfc8785_jcs" || !isDigest(assertion.output.digest)) {
       return { ok: false, reason: "invalid_output_binding" };
     }
@@ -379,11 +379,18 @@ export function validateExecutorAcknowledgmentReceipt(
   if (executionError) return { ok: false, reason: executionError };
 
   const priorClaim = expected.priorReceipt.claim;
-  if (!isRecord(priorClaim) || !isRecord(priorClaim.executor_assertion)) {
+  if (!isRecord(priorClaim) || !isRecord(priorClaim.executor_assertion)
+    || priorClaim.receipt_role !== "server_attested"
+    || priorClaim.action_type !== ACTION_TYPE
+    || priorClaim.status !== "recorded"
+    || priorClaim.executor_assertion.profile !== PROFILE_ID) {
     return { ok: false, reason: "invalid_prior_receipt" };
   }
   if (priorClaim.executor_assertion.outcome !== "unknown") {
     return { ok: false, reason: "prior_receipt_must_be_unknown" };
+  }
+  if (hasOwn(priorClaim.executor_assertion, "output")) {
+    return { ok: false, reason: "unknown_outcome_must_not_claim_output" };
   }
 
   const priorExecutionError = validateExecutionBinding(priorClaim.executor_assertion.execution, expected.execution);
