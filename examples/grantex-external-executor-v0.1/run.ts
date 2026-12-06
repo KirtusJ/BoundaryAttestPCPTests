@@ -156,8 +156,8 @@ export function createExecutorClaim(options: {
     };
   }
 
-  const attempt = String(execution.attempt_id);
-  const generation = String(execution.generation);
+  const attempt = encodeURIComponent(String(execution.attempt_id));
+  const generation = encodeURIComponent(String(execution.generation));
 
   return {
     receipt_version: "0.2",
@@ -196,7 +196,7 @@ export function createAcknowledgmentClaim(options: {
   return {
     receipt_version: "0.2",
     receipt_role: "server_attested",
-    event_id: `grantex-executor-ack:${String(execution.generation)}:${String(execution.attempt_id)}`,
+    event_id: `grantex-executor-ack:${encodeURIComponent(String(execution.generation))}:${encodeURIComponent(String(execution.attempt_id))}`,
     timestamp: options.observedAt ?? "2026-11-27T20:17:00.000Z",
     action_type: ACK_ACTION_TYPE,
     status: "recorded",
@@ -319,7 +319,7 @@ export function validateGrantexExecutorReceipt(
     return { ok: false, reason: "invalid_outcome" };
   }
 
-  if (assertion.outcome === "succeeded") {
+  if (assertion.outcome === "succeeded" || (assertion.outcome === "failed" && hasOwn(assertion, "output"))) {
     if (!isRecord(assertion.output) || assertion.output.representation !== "rfc8785_jcs" || !isDigest(assertion.output.digest)) {
       return { ok: false, reason: "invalid_output_binding" };
     }
